@@ -1,6 +1,6 @@
 # In-play extension: plan
 
-Status: Steps 1–4 done (20 Nov 2026); Steps 5–6 to do. Written 20 Nov 2026.
+Status: Steps 1–4 and 6 done (20 Nov 2026). Step 6 on 2022/23: keep the time-varying rates (Step 3), drop the score effects (Step 4). Step 5 (red cards) deferred, because they are not observable in Betfair data. 2024/25 is still locked for one final test. Written 20 Nov 2026.
 
 ## Context (for picking this up in a new conversation)
 
@@ -82,17 +82,49 @@ Use the terms "match-state simulator" or "in-play pricing model", not "digital t
 - Multiply both teams' rates after a red card (the 10-man team down, the opponent up).
 - Estimate the effect from data; it will be noisy because red cards are rare.
 
-### Step 6 — Evaluation
+### Step 6 — Evaluation ✅ done on 2022/23 (2024/25 still locked)
 
-- No in-play odds are available, so evaluate the probabilities directly:
-  - At fixed minutes (0, 15, 30, 45, 60, 75), score the in-play 1X2 probabilities
-    against final results with RPS, log loss and calibration (ECE).
-  - Compare the plain Poisson model (Step 1) with time-varying rates (Step 3), then
-    with score effects (Step 4), then with red cards (Step 5).
-  - Use paired block-bootstrap CIs, as in the pre-match work.
-- Success criterion, fixed in advance: each added effect must improve RPS at most
-  minutes with a 95% CI below 0. Otherwise it is dropped and reported as not helping.
-- Use the same splits as the pre-match work. Do not touch the 2023/24+ holdout.
+- **Revised design (20 Nov 2026):** evaluate against final results **and** against the
+  real in-play market (Betfair Exchange), minute by minute.
+  - Each model's pre-match rates are fitted so that its own kick-off 1X2 and over-2.5
+    prices match the market at kick-off. Models then differ only in in-play updating.
+  - **Models:** M1 constant rates (Step 1), M3 time-varying + stoppage (Step 3), M4 M3 +
+    predictive score effects (Step 4). Red cards are not observable in the Betfair data,
+    so Step 5 is deferred.
+  - **Evaluation minutes:** 0', 15', 30', half-time, 60', 75', 85', 90'. States within
+    3 minutes after a goal are skipped (stale last-traded prices).
+  - **Metrics:** RPS and log loss for 1X2, Brier score for over 2.5, and distance from
+    the market. Paired match-block bootstrap CIs.
+- **Data split:**
+  - Betfair 2024/25 (Aug–Jan, already downloaded) is inside the locked 2023/24+
+    holdout, so it is **not used**. The script refuses those seasons.
+  - Validate on **2022/23** (Premier League, GB, match odds + over/under 0.5–4.5).
+  - 2024/25 stays for one final test.
+- **Decision rule, revised before any real evaluation data was seen:**
+  - *Original:* "each added effect must improve RPS at most minutes with a 95% CI
+    below 0".
+  - *Problem found in the synthetic check:* on a simulated season where M3 *is* the
+    true model (300 matches), the original rule said DROP. It won only 2 of 7 minutes,
+    because time effects matter only late in matches.
+  - **Revised:** keep an effect if the RPS difference pooled over the in-play minutes
+    (15'–90') has a 95% match-bootstrap CI below 0 **and** no single minute is
+    significantly worse.
+  - *On the same synthetic season:* M3 is KEPT (−0.00098, CI −0.00188 to −0.00009) and
+    M4 is DROPPED (no score effects in the simulated truth; CI spans 0). Correct both
+    ways.
+  - Power with ~300–380 matches is only just enough (see the synthetic reports).
+- **Run:** `python scripts/inplay_eval.py --season 2223`, which writes
+  `reports/inplay_eval_2223.md`. `--synthetic` runs the pipeline check.
+- **Result (2022/23, 370 matches):**
+  - Step 3: **KEEP** (pooled RPS −0.00154, CI −0.00259 to −0.00054; gains at 85'/90').
+  - Step 4: **DROP** (pooled −0.00009, CI spans 0).
+  - The market stays more accurate in play. M3 closes the late-match gap to the market;
+    the remaining distance (4–7 points) points to information the model lacks (red
+    cards, in-game stats, announced added time).
+- **Data note:** the first 2022/23 download had only MATCH_ODDS, OU 0.5 and OU 1.5. A
+  second download added OU 2.5–4.5 (index: `data/processed/betfair_index_2223_full`).
+- **Final test still to do:** 2024/25 (Aug–Jan downloaded). Run once, with M3 as the
+  chosen model and no changes afterwards.
 
 ## Data
 
@@ -145,8 +177,8 @@ Use the terms "match-state simulator" or "in-play pricing model", not "digital t
     - Some archive files are event-level bundles of every market, so the parser must
       filter by market id.
     - Folder dates are not match dates.
-  - **Use in Step 6:** compare the in-play pricer with the market minute by minute,
-    for the first half of 2024/25. A full season needs February–May 2025 as well.
+  - **Use:** 2024/25 is inside the locked holdout and is kept for one final test.
+    Step 6 validates on 2022/23 instead (same pipeline, `--root data/BASIC_2223`).
 - Keep raw data out of git (`data/raw/`, `data/processed/`, `data/BASIC/` and `*.tar`
   are ignored).
 - Attribute StatsBomb when publishing results built on this data.

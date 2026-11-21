@@ -402,3 +402,27 @@ def test_predictive_effects_include_learning_about_strength():
     pred = inplay.fit_score_effects(mt, ev, method="predictive")
     assert pred.multipliers[4] > tac[4] * 1.04 and pred.multipliers[3] > tac[3]
     assert np.all(np.isfinite(pred.se_log)) and pred.profile.total() == pytest.approx(1.0)
+
+
+# ---------------------------------------------------------------------------
+# Step 6: fitting pre-match rates to market prices
+# ---------------------------------------------------------------------------
+def test_fit_prematch_rates_recovers_rates():
+    g = score_grid(1.7, 0.9, 0.0)
+    p = grid_to_1x2(g)[0]
+    (lh, la), err = inplay.fit_prematch_rates(p[0], p[2], grid_to_over(g, 2.5)[0])
+    assert (lh, la) == (pytest.approx(1.7, abs=1e-6), pytest.approx(0.9, abs=1e-6))
+    assert err < 1e-9
+
+
+def test_fit_rates_works_for_any_pricer():
+    """Each in-play model can be fitted so its own kick-off prices match the market."""
+    prof = _toy_profile()
+
+    def tv_fn(lh, la):
+        r = inplay.price_tv(prof, lh, la, 0, 0, 0.0, 1)
+        return r["1x2"][0][0], r["1x2"][0][2], r["over"][0][2]
+
+    target = tv_fn(1.3, 1.2)
+    (lh, la), err = inplay.fit_rates(tv_fn, *target)
+    assert (lh, la) == (pytest.approx(1.3, abs=1e-4), pytest.approx(1.2, abs=1e-4))

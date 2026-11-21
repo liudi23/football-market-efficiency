@@ -25,3 +25,6 @@ data/external/weather/
 data/external/understat_matches.csv
 data/external/understat_debug/
 data/dashboard/
+.agents/
+.claude/
+data/external/statsbomb_team_xg_1516.csv

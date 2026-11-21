@@ -947,3 +947,41 @@ def mc_price_se(eff: ScoreEffects, lam_h, lam_a, home_goals=0, away_goals=0, min
     out = _mc_estimates(hg, ag, w, lines)
     out["scale"] = c
     return out
+
+
+# ---------------------------------------------------------------------------
+# Step 6 helper: pre-match rates implied by market prices
+# ---------------------------------------------------------------------------
+def fit_rates(price_fn, p_home, p_away, p_over25=None, x0=(1.4, 1.1)):
+    """Expected goals (lambda_h, lambda_a) whose model prices best match the market.
+
+    `price_fn(lam_h, lam_a) -> (p_home, p_away, p_over25)` is any pre-match pricer
+    (so each in-play model can be fitted so that *its own* kick-off prices match
+    the market). Least squares on probabilities in log-rates; with over 2.5 the
+    fit is over-determined and absorbs small inconsistencies between markets.
+    Returns ((lam_h, lam_a), rms error).
+    """
+    from scipy.optimize import least_squares
+    use_over = p_over25 is not None and np.isfinite(p_over25)
+
+    def resid(z):
+        ph, pa, po = price_fn(*np.exp(z))
+        out = [ph - p_home, pa - p_away]
+        if use_over:
+            out.append(po - p_over25)
+        return out
+
+    res = least_squares(resid, np.log(x0), bounds=([-3, -3], [2, 2]), diff_step=1e-4)
+    return tuple(np.exp(res.x)), float(np.sqrt(np.mean(np.square(res.fun))))
+
+
+def fit_prematch_rates(p_home, p_away, p_over25=None, rho=0.0, max_goals=10):
+    """fit_rates for the constant-rate Dixon-Coles pre-match grid (Step 1 model)."""
+    from .dixon_coles import grid_to_over, score_grid
+
+    def price_fn(lh, la):
+        g = score_grid(lh, la, rho, max_goals)
+        p = grid_to_1x2(g)[0]
+        return p[0], p[2], grid_to_over(g, 2.5)[0]
+
+    return fit_rates(price_fn, p_home, p_away, p_over25)

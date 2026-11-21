@@ -44,6 +44,18 @@ model; score effects add nothing. The live Betfair market beats every model at e
 between related markets, order books) and soft bookmakers (who restrict winning accounts),
 not better use of slow public information. Details: [docs/methodology.md](docs/methodology.md).
 
+## Dashboard
+
+An interactive Streamlit dashboard shows the results: model vs market vs actual outcomes over time,
+a team-by-team explorer, a betting backtest with closing line value, in-play price paths for every
+2022/23 Premier League match, feature importance, the market-efficiency tests and the pipeline design.
+
+```bash
+pip install streamlit plotly scikit-learn
+PYTHONPATH=src python scripts/build_dashboard_data.py all   # precompute (~1 minute; needs the xG walk-forward files)
+streamlit run dashboard/app.py
+```
+
 ## Setup
 
 Keep the virtual environment outside Dropbox so it doesn't sync:
@@ -77,6 +89,9 @@ python scripts/xg_eval.py fit E0 shots         # walk-forward per league: shots 
 python scripts/xg_eval.py report shots         # -> reports/xg_eval_shots.md
 python scripts/fetch_understat.py              # real xG (run on your own machine; Understat was down 21 Nov 2026)
 
+# dashboard
+python scripts/build_dashboard_data.py all     # -> data/dashboard/ (then: streamlit run dashboard/app.py)
+
 # market-efficiency and alternative-data tests (all on seasons before the holdout)
 python scripts/consensus_leaders.py            # do other bookmakers lead Pinnacle? -> reports/consensus_leaders.txt
 python scripts/fetch_weather.py                # Open-Meteo weather per ground (run on your own machine)
@@ -105,7 +120,8 @@ src/sportsq/
   xg.py            team ratings on a goals/xG mix (Poisson quasi-likelihood), walk-forward,
                    automatic team-name matching between data sources
 scripts/           simulation, data download, pre-match and in-play evaluation, xG,
-                   market-efficiency tests (see Quick start)
+                   market-efficiency tests, dashboard data (see Quick start)
+dashboard/app.py   Streamlit dashboard
 tests/             unit tests (no lookahead, parameter recovery, scoring rules)
 reports/           generated results
 docs/              methodology, in-play plan

@@ -46,6 +46,8 @@ not better use of slow public information. Details: [docs/methodology.md](docs/m
 
 ## Dashboard
 
+**Live version:** https://di-liu-football.streamlit.app
+
 An interactive Streamlit dashboard shows the results: model vs market vs actual outcomes over time,
 a team-by-team explorer, a betting backtest with closing line value, in-play price paths for every
 2022/23 Premier League match, feature importance, the market-efficiency tests and the pipeline design.
@@ -61,7 +63,7 @@ to publish into `dashboard/data/` (committed). Betfair's historical prices are l
 use, so the public version shows in-play accuracy aggregated over all matches instead of
 match-by-match price paths; the app switches automatically when `data/dashboard/` is absent.
 To host it on Streamlit Community Cloud: sign in at share.streamlit.io with GitHub, *Create app*,
-repository `liudi23/football-market-efficiency`, branch `main`, main file `dashboard/app.py`.
+repository `liudi23/football-market-efficiency`, branch `main`, main file `dashboard/app.py`, app URL `di-liu-football`.
 Dependencies come from `requirements.txt` and the theme from `.streamlit/config.toml`.
 
 ## Setup

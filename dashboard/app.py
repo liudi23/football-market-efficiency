@@ -24,7 +24,7 @@ PUBLIC = DATA != FULL
 LEAGUE_NAMES = {"E0": "Premier League", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1"}
 COL = {"market": "#1f4e79", "model": "#d9822b", "goals": "#8c8c8c", "actual": "#2e8b57"}
 
-st.set_page_config(page_title="Football markets vs models", page_icon=":material/sports_soccer:", layout="wide")
+st.set_page_config(page_title="Football markets vs models", page_icon=":material/sports_soccer:", layout="wide", initial_sidebar_state="collapsed")
 
 # ------------------------------------------------------------------ look and feel
 LIGHT_BLUE = "#e6f1fb"
@@ -46,7 +46,6 @@ st.markdown(f"""
 .stApp {{ background-color: {LIGHT_BLUE};
           background-image: url("{PITCH}"); background-repeat: no-repeat;
           background-position: right 2rem bottom 2rem; background-size: 520px; }}
-[data-testid="stSidebar"] {{ background: linear-gradient(180deg, #cfe3f6 0%, #e6f1fb 100%); }}
 [data-testid="stMetric"] {{ background: white; border-radius: 12px; padding: 12px 16px;
           border-left: 5px solid #1f4e79; box-shadow: 0 1px 4px rgba(14,42,71,0.10); }}
 .stTabs [data-baseweb="tab-list"] {{ gap: 6px; }}
@@ -59,6 +58,11 @@ st.markdown(f"""
 @keyframes scroll {{ from {{ transform: translateX(0); }} to {{ transform: translateX(-100%); }} }}
 </style>
 """, unsafe_allow_html=True)
+st.markdown(
+    "<div style='display:flex;align-items:baseline;gap:12px;margin-bottom:-0.6rem'>"
+    "<span style='font-size:1.05rem;font-weight:600;color:#0e2a47'>Di Liu</span>"
+    "<a href='https://github.com/liudi23' target='_blank' style='color:#1f4e79;font-size:0.95rem'>"
+    "github.com/liudi23</a></div>", unsafe_allow_html=True)
 st.title(":material/sports_soccer: Football markets vs models :material/candlestick_chart:")
 st.caption("Can a statistical model beat the betting market? Pre-match and in-play, "
            "against Pinnacle and Betfair prices.")
@@ -117,22 +121,18 @@ for k, cols in (("mkt", ["mkt_h", "mkt_d", "mkt_a"]), ("model", ["model_h", "mod
     pre[f"rps_{k}"] = rps(pre[cols].to_numpy(), pre.y.to_numpy())
 pre["week"] = pre.date.dt.to_period("W").astype(str)
 
-# ------------------------------------------------------------------ sidebar
-st.sidebar.markdown(
-    "<div style='font-size:1.15rem;font-weight:600;color:#0e2a47;margin-bottom:0'>Di Liu</div>"
-    "<a href='https://github.com/liudi23' target='_blank' style='color:#1f4e79'>github.com/liudi23</a>",
-    unsafe_allow_html=True)
-st.sidebar.divider()
-st.sidebar.title("Filters")
-leagues = st.sidebar.multiselect("Leagues", list(LEAGUE_NAMES), default=list(LEAGUE_NAMES),
-                                 format_func=LEAGUE_NAMES.get)
-split = st.sidebar.radio("Seasons", ["validation (2019/20-2022/23)", "development (2016/17-2018/19)", "both"])
-sel = pre[pre.league.isin(leagues)]
-if not split.startswith("both"):
-    sel = sel[sel.split == split.split()[0]]
-st.sidebar.caption(f"{len(sel):,} matches selected. Market = Pinnacle closing odds, margin removed "
-                   "(Shin). Model = Dixon–Coles on 50% goals + 50% shot-based xG proxy, refitted weekly "
-                   "on past matches only.")
+# ------------------------------------------------------------------ filter bar
+with st.container(border=True):
+    c1, c2 = st.columns([3, 2])
+    leagues = c1.multiselect("Leagues", list(LEAGUE_NAMES), default=list(LEAGUE_NAMES),
+                             format_func=LEAGUE_NAMES.get)
+    split = c2.radio("Seasons", ["validation (2019/20-2022/23)", "development (2016/17-2018/19)", "both"],
+                     horizontal=True)
+    sel = pre[pre.league.isin(leagues)]
+    if not split.startswith("both"):
+        sel = sel[sel.split == split.split()[0]]
+    st.caption(f"{len(sel):,} matches selected. Market = Pinnacle closing odds, margin removed (Shin). "
+               "Model = Dixon–Coles on 50% goals + 50% shot-based xG proxy, refitted weekly on past matches only.")
 if sel.empty:
     st.warning("No matches for these filters.")
     st.stop()

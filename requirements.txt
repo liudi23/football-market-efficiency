@@ -1,0 +1,5 @@
+# dashboard dependencies (Streamlit Community Cloud reads this file)
+streamlit>=1.45
+plotly>=5.20
+pandas>=2.0
+numpy>=1.26

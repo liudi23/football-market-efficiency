@@ -1,0 +1,5 @@
+feature set,GBM RPS (validation)
+without market,0.20729669671208537
+with market,0.20248689712723517
+market alone,0.19767514899452862
+best model alone,0.2035497707663102

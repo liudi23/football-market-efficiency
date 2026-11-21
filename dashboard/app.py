@@ -12,14 +12,68 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import plotly.io as pio
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data/dashboard"
+# Full local data (includes Betfair's raw in-play prices, licensed for personal use)
+# if it exists; otherwise the published subset in dashboard/data (hosted app).
+FULL = ROOT / "data/dashboard"
+DATA = FULL if (FULL / "prematch.csv").exists() else Path(__file__).resolve().parent / "data"
+PUBLIC = DATA != FULL
 LEAGUE_NAMES = {"E0": "Premier League", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1"}
 COL = {"market": "#1f4e79", "model": "#d9822b", "goals": "#8c8c8c", "actual": "#2e8b57"}
 
-st.set_page_config(page_title="Football markets vs models", layout="wide")
+st.set_page_config(page_title="Football markets vs models", page_icon=":material/sports_soccer:", layout="wide")
+
+# ------------------------------------------------------------------ look and feel
+LIGHT_BLUE = "#e6f1fb"
+pio.templates["trading"] = pio.templates["plotly_white"]
+pio.templates["trading"].layout.update(paper_bgcolor="rgba(255,255,255,0.92)",
+                                       plot_bgcolor="rgba(255,255,255,0)",
+                                       font=dict(color="#0e2a47"))
+pio.templates.default = "trading"
+
+# a faint football pitch drawn in the page background
+PITCH = ("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='390' "
+         "viewBox='0 0 600 390'><g fill='none' stroke='%231f4e79' stroke-opacity='0.07' stroke-width='3'>"
+         "<rect x='10' y='10' width='580' height='370'/><line x1='300' y1='10' x2='300' y2='380'/>"
+         "<circle cx='300' cy='195' r='55'/><rect x='10' y='105' width='90' height='180'/>"
+         "<rect x='500' y='105' width='90' height='180'/><rect x='10' y='155' width='30' height='80'/>"
+         "<rect x='560' y='155' width='30' height='80'/></g></svg>")
+st.markdown(f"""
+<style>
+.stApp {{ background-color: {LIGHT_BLUE};
+          background-image: url("{PITCH}"); background-repeat: no-repeat;
+          background-position: right 2rem bottom 2rem; background-size: 520px; }}
+[data-testid="stSidebar"] {{ background: linear-gradient(180deg, #cfe3f6 0%, #e6f1fb 100%); }}
+[data-testid="stMetric"] {{ background: white; border-radius: 12px; padding: 12px 16px;
+          border-left: 5px solid #1f4e79; box-shadow: 0 1px 4px rgba(14,42,71,0.10); }}
+.stTabs [data-baseweb="tab-list"] {{ gap: 6px; }}
+.stTabs [data-baseweb="tab"] {{ background: rgba(255,255,255,0.65); border-radius: 10px 10px 0 0;
+          padding: 6px 14px; }}
+.ticker {{ overflow: hidden; white-space: nowrap; background: #0e2a47; color: #9fd3ff;
+          border-radius: 8px; padding: 5px 0; margin-bottom: 14px; font-family: monospace; font-size: 0.9rem; }}
+.ticker span {{ display: inline-block; padding-left: 100%; animation: scroll 45s linear infinite; }}
+.ticker b.up {{ color: #5ee08a; }} .ticker b.down {{ color: #ff7a7a; }}
+@keyframes scroll {{ from {{ transform: translateX(0); }} to {{ transform: translateX(-100%); }} }}
+</style>
+""", unsafe_allow_html=True)
+st.title(":material/sports_soccer: Football markets vs models :material/candlestick_chart:")
+st.caption("Can a statistical model beat the betting market? Pre-match and in-play, "
+           "against Pinnacle and Betfair prices.")
+st.markdown("""
+<div class="ticker"><span>
+  EXAMPLE QUOTE: ARS v CHE &nbsp; BACK <b class="up">2.10</b> / LAY <b class="down">2.12</b> &nbsp;│&nbsp;
+  1X2 &nbsp; H 45.4% · D 28.1% · A 26.5% &nbsp;│&nbsp;
+  O/U 2.5 &nbsp; OVER <b class="up">1.95</b> / UNDER <b class="down">1.98</b> &nbsp;│&nbsp;
+  90+3' &nbsp; IN-PLAY &nbsp;│&nbsp;
+  CLV <b class="up">+0.09%</b> &nbsp;│&nbsp;
+  MODEL − MARKET RPS <b class="down">+0.0059</b> &nbsp;│&nbsp;
+  BIG-5 LEAGUES 2016/17 – 2022/23 &nbsp;│&nbsp;
+  MARGIN 4.8% → FAIR ODDS 2.20 · 3.56 · 3.77
+</span></div>
+""", unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------------ helpers
@@ -35,8 +89,8 @@ def enc(result):
 
 
 @st.cache_data
-def load(name, **kw):
-    f = DATA / name
+def load(name, folder=None, **kw):
+    f = (Path(folder) if folder else DATA) / name
     return pd.read_csv(f, **kw) if f.exists() else None
 
 
@@ -51,6 +105,9 @@ def boot_ci(x, groups, n=1000, seed=0):
 
 
 pre = load("prematch.csv", parse_dates=["date"])
+if pre is None and DATA == FULL:
+    DATA, PUBLIC = Path(__file__).resolve().parent / "data", True
+    pre = load("prematch.csv", parse_dates=["date"])
 if pre is None:
     st.error("No dashboard data. Run:  PYTHONPATH=src python scripts/build_dashboard_data.py all")
     st.stop()
@@ -61,6 +118,11 @@ for k, cols in (("mkt", ["mkt_h", "mkt_d", "mkt_a"]), ("model", ["model_h", "mod
 pre["week"] = pre.date.dt.to_period("W").astype(str)
 
 # ------------------------------------------------------------------ sidebar
+st.sidebar.markdown(
+    "<div style='font-size:1.15rem;font-weight:600;color:#0e2a47;margin-bottom:0'>Di Liu</div>"
+    "<a href='https://github.com/liudi23' target='_blank' style='color:#1f4e79'>github.com/liudi23</a>",
+    unsafe_allow_html=True)
+st.sidebar.divider()
 st.sidebar.title("Filters")
 leagues = st.sidebar.multiselect("Leagues", list(LEAGUE_NAMES), default=list(LEAGUE_NAMES),
                                  format_func=LEAGUE_NAMES.get)
@@ -264,9 +326,21 @@ with tabs[3]:
 # ------------------------------------------------------------------ 5 in-play
 with tabs[4]:
     st.header("In-play: live Betfair prices vs our in-play model (Premier League 2022/23)")
-    ip = load("inplay_paths.csv")
+    ip = None if PUBLIC else load("inplay_paths.csv")
     if ip is None:
-        st.info("Run build_dashboard_data.py inplay to add in-play paths.")
+        acc = load("inplay_accuracy.csv")
+        st.info("Public version: Betfair's historical prices are licensed for personal use, so match-by-match "
+                "price paths are shown only in the local version. Below: accuracy over all 370 matches.")
+        if acc is not None:
+            fig = go.Figure()
+            fig.add_trace(go.Bar(x=acc.bin, y=acc.rps_mkt, name="market (Betfair)", marker_color=COL["market"]))
+            fig.add_trace(go.Bar(x=acc.bin, y=acc.rps_m3, name="model", marker_color=COL["model"]))
+            fig.update_layout(barmode="group", yaxis_title="mean RPS (lower is better)", height=360, margin=dict(t=20))
+            st.plotly_chart(fig, width="stretch")
+            st.caption("Snapshots in the 3 minutes after a goal are excluded (the market is suspended and its last "
+                       "traded price is stale). The model's kick-off prices are fitted to the market's, so the two "
+                       "start level; the market then pulls ahead because it also sees red cards, injuries, "
+                       "momentum and announced added time.")
     else:
         ip["match"] = ip.date + "  " + ip.home + " v " + ip.away + "  (" + ip.FTHG.astype(str) + "-" + ip.FTAG.astype(str) + ")"
         names = list(dict.fromkeys(ip.match))
@@ -290,6 +364,7 @@ with tabs[4]:
                    "and the clock. Green lines mark goals.")
 
         st.subheader("Accuracy by minute, all 370 matches")
+        ip = ip[~(ip.since_goal < 3)].copy()       # market suspended / stale just after goals
         ip["bin"] = pd.cut(np.where(ip.period == 1, ip.minute.clip(upper=45), 45 + (ip.minute - 45).clip(lower=0, upper=50)),
                            [-1, 0, 15, 30, 45, 60, 75, 85, 200],
                            labels=["kick-off", "1-15", "16-30", "31-45+", "46-60", "61-75", "76-85", "86-90+"])
@@ -412,3 +487,9 @@ digraph G {
         ["metrics.py", "RPS, log loss, Brier, calibration, paired block bootstrap"],
         ["simulate.py", "synthetic leagues and markets with injectable inefficiencies"],
     ], columns=["module", "role"]), hide_index=True, width="stretch")
+
+st.divider()
+st.caption("Data: football-data.co.uk (results, shots, bookmaker odds); Betfair Exchange historical data "
+           "(in-play, aggregates only in the public version); StatsBomb open data (goal times, xG calibration); "
+           "Open-Meteo (weather, CC BY 4.0). Seasons 2016/17–2022/23; the 2023/24+ holdout is not used. "
+           "Research project, not betting advice.")

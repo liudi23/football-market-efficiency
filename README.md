@@ -56,6 +56,14 @@ PYTHONPATH=src python scripts/build_dashboard_data.py all   # precompute (~1 min
 streamlit run dashboard/app.py
 ```
 
+**Hosted (public) version.** `scripts/build_dashboard_data.py public` copies the files that are safe
+to publish into `dashboard/data/` (committed). Betfair's historical prices are licensed for personal
+use, so the public version shows in-play accuracy aggregated over all matches instead of
+match-by-match price paths; the app switches automatically when `data/dashboard/` is absent.
+To host it on Streamlit Community Cloud: sign in at share.streamlit.io with GitHub, *Create app*,
+repository `liudi23/football-market-efficiency`, branch `main`, main file `dashboard/app.py`.
+Dependencies come from `requirements.txt` and the theme from `.streamlit/config.toml`.
+
 ## Setup
 
 Keep the virtual environment outside Dropbox so it doesn't sync:

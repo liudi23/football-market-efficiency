@@ -3,11 +3,16 @@ small CSVs (no model fitting while you click).  Seasons up to 2022/23 only:
 the 2023/24+ holdout is never read.
 
   PYTHONPATH=src python3 scripts/build_dashboard_data.py all
-  (or one step: prematch | importance | inplay | efficiency)
+  (or one step: prematch | importance | inplay | efficiency | public)
 
 Inputs: data/processed/xg_wf_shots_*.csv (from scripts/xg_eval.py), Betfair
 in-play prices (scripts/betfair_epl.py), football-data CSVs, weather files.
-Output: data/dashboard/*.csv
+Output: data/dashboard/*.csv (full, local only, gitignored)
+
+`public` copies the files that are safe to publish into dashboard/data/ (committed,
+used by the hosted app). Betfair's raw in-play prices are NOT copied: Betfair
+historical data is licensed for personal use, so only accuracy aggregated over
+all matches is published.
 """
 import json, sys, time
 from pathlib import Path
@@ -127,7 +132,7 @@ def inplay():
         m3 = ip.price_tv(prof, *lam3, g.hg.to_numpy(), g.ag.to_numpy(),
                          g.minute.to_numpy(float), g.period.to_numpy())
         k25 = list(np.round(m3["lines"], 1)).index(2.5)
-        e = g[["date", "home", "away", "minute", "period", "hg", "ag",
+        e = g[["date", "home", "away", "minute", "period", "hg", "ag", "since_goal",
                "mkt_h", "mkt_d", "mkt_a", "mkt_over25", "FTHG", "FTAG"]].copy()
         e["m3_h"], e["m3_d"], e["m3_a"] = m3["1x2"].T
         e["m3_over25"] = m3["over"][:, k25]
@@ -162,8 +167,44 @@ def efficiency():
     print("efficiency: done")
 
 
+INPLAY_BINS = [-1, 0, 15, 30, 45, 60, 75, 85, 200]
+INPLAY_LABELS = ["kick-off", "1-15", "16-30", "31-45+", "46-60", "61-75", "76-85", "86-90+"]
+
+
+def inplay_accuracy(ip):
+    """Mean RPS of market and model by match-minute bin, over all matches.
+
+    Snapshots within 3 minutes after a goal are dropped (as in the Step 6
+    evaluation): the market is suspended then and its last traded price is
+    still the pre-goal price, which would flatter the model."""
+    ip = ip[~(ip.since_goal < 3)]
+    x = np.where(ip.period == 1, ip.minute.clip(upper=45), 45 + (ip.minute - 45).clip(lower=0, upper=50))
+    b = pd.cut(x, INPLAY_BINS, labels=INPLAY_LABELS)
+    y = np.select([ip.FTHG > ip.FTAG, ip.FTHG == ip.FTAG], [0, 1], 2)
+    r = lambda c: metrics.rps(ip[c].to_numpy(), y)
+    t = pd.DataFrame({"bin": b, "rps_mkt": r(["mkt_h", "mkt_d", "mkt_a"]),
+                      "rps_m3": r(["m3_h", "m3_d", "m3_a"]), "match": ip.date + ip.home})
+    g = t.groupby("bin", observed=True).agg(rps_mkt=("rps_mkt", "mean"), rps_m3=("rps_m3", "mean"),
+                                            snapshots=("rps_mkt", "size"), matches=("match", "nunique"))
+    return g.reset_index()
+
+
+def public():
+    import shutil
+    dst = ROOT / "dashboard/data"
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in ["prematch.csv", "importance.csv", "importance_scores.csv", "ghost_monthly.csv", "weather_wind.csv"]:
+        if (OUT / f).exists():
+            shutil.copy(OUT / f, dst / f)
+    ip = pd.read_csv(OUT / "inplay_paths.csv")
+    inplay_accuracy(ip).to_csv(dst / "inplay_accuracy.csv", index=False)
+    assert not (dst / "inplay_paths.csv").exists(), "raw Betfair prices must not be published"
+    print("public files:", sorted(p.name for p in dst.iterdir()))
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    steps = {"prematch": prematch, "importance": importance, "inplay": inplay, "efficiency": efficiency}
+    steps = {"prematch": prematch, "importance": importance, "inplay": inplay, "efficiency": efficiency,
+             "public": public}
     for s in (steps if sys.argv[1] == "all" else [sys.argv[1]]):
         steps[s]()

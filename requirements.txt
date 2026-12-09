@@ -3,3 +3,4 @@ streamlit>=1.45
 plotly>=5.20
 pandas>=2.0
 numpy>=1.26
+scipy>=1.11               # used by sportsq.implied (brentq) for Shin/power margin removal

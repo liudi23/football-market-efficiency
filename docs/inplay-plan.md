@@ -165,10 +165,13 @@ Use the terms "match-state simulator" or "in-play pricing model", not "digital t
       ends before the last January weekend) and rebuilds each match timeline from the
       markets alone. The scorer side comes from the match-odds move, and is fitted to
       the known final score.
-  - **Checks against football-data:**
+  - **Checks against football-data (data-pipeline QC only; no forecast is fit or
+    scored on 2024/25 outcomes):**
     - Goal count right in 219/219 matches.
     - Exact final score from price moves alone in 89.5%.
     - Half-time score (which tests goal timing) in 96.3%.
+    - The processed Betfair 2024/25 file is refused by `scripts/inplay_eval.py` so it
+      cannot enter forecast evaluation (`LOCKED_SEASONS`).
   - **Output:** `data/processed/betfair_epl_2425_inplay.csv`, about 22,000
     match-minutes with the score and market 1X2 / over-2.5 probabilities.
   - **Pitfalls found:**

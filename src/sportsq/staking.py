@@ -70,16 +70,29 @@ def run_bankroll(bets: pd.DataFrame, start=1.0) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
-def betting_summary(bets: pd.DataFrame, n_boot=2000, seed=0) -> dict:
+def betting_summary(bets: pd.DataFrame, n_boot=2000, seed=0, group_by="week") -> dict:
+    """ROI and CLV with a block bootstrap by `group_by` (default iso-week).
+
+    Resampling by week keeps bets from the same weekend together: many value bets
+    cluster on one Saturday, so a per-bet bootstrap understates uncertainty.
+    """
     if bets.empty:
         return {"n_bets": 0}
     rng = np.random.default_rng(seed)
     r, c = bets.ret_per_unit.to_numpy(), bets.clv.to_numpy()
-    boot = rng.choice(r, (n_boot, len(r))).mean(1)
-    cboot = rng.choice(c, (n_boot, len(c))).mean(1)
+    if group_by == "week":
+        groups = pd.to_datetime(bets.date).dt.to_period("W").astype(str).to_numpy()
+    else:
+        groups = np.asarray(bets[group_by])
+    df = pd.DataFrame({"r": r, "c": c, "g": groups})
+    agg = df.groupby("g").agg(rs=("r", "sum"), cs=("c", "sum"), n=("r", "size"))
+    idx = rng.integers(0, len(agg), size=(n_boot, len(agg)))
+    rs, cs, ns = agg.rs.values, agg.cs.values, agg.n.values
+    boot_r = rs[idx].sum(1) / ns[idx].sum(1)
+    boot_c = cs[idx].sum(1) / ns[idx].sum(1)
     return {
         "n_bets": len(bets), "roi_flat": r.mean(),
-        "roi_ci": tuple(np.percentile(boot, [2.5, 97.5])),
-        "mean_clv": c.mean(), "clv_ci": tuple(np.percentile(cboot, [2.5, 97.5])),
+        "roi_ci": tuple(np.percentile(boot_r, [2.5, 97.5])),
+        "mean_clv": c.mean(), "clv_ci": tuple(np.percentile(boot_c, [2.5, 97.5])),
         "share_beating_close": (c > 0).mean(),
     }

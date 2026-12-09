@@ -102,8 +102,13 @@ def standardise(raw: pd.DataFrame, league: str, season: str) -> pd.DataFrame:
     return out
 
 
-def load(raw_dir="data/raw", leagues=None) -> pd.DataFrame:
-    """Load every downloaded CSV into one standardised, date-sorted frame."""
+def load(raw_dir="data/raw", leagues=None, max_date=None) -> pd.DataFrame:
+    """Load every downloaded CSV into one standardised, date-sorted frame.
+
+    `max_date`: if given, keep only matches with `date < max_date`. Defence in
+    depth against the holdout: pass "2023-07-01" here when the caller must not
+    see 2023/24+ data (see docs/methodology.md for the split).
+    """
     frames = []
     for path in sorted(Path(raw_dir).glob("*.csv")):
         lg, s = path.stem.split("_")
@@ -115,4 +120,6 @@ def load(raw_dir="data/raw", leagues=None) -> pd.DataFrame:
     if not frames:
         raise FileNotFoundError(f"No CSVs in {raw_dir}; run scripts/download_data.py")
     df = pd.concat(frames, ignore_index=True)
+    if max_date is not None:
+        df = df[df.date < pd.Timestamp(max_date)]
     return df.sort_values(["date", "league", "home"]).reset_index(drop=True)

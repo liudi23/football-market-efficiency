@@ -50,8 +50,8 @@ def shots_proxy(fd):
 
 
 def load_league(lg, source="understat"):
-    fd = data.load(raw_dir=str(ROOT / "data/raw"), leagues=[lg])
-    fd = fd[(fd.date >= "2014-07-01") & (fd.date < VAL_END)].reset_index(drop=True)
+    fd = data.load(raw_dir=str(ROOT / "data/raw"), leagues=[lg], max_date=VAL_END)
+    fd = fd[(fd.date >= "2014-07-01") & (fd.date < VAL_END)].reset_index(drop=True)   # belt-and-braces
     if source == "shots2":                     # proxy calibrated to StatsBomb xG
         import json
         b = json.loads((ROOT / "data/processed/xg_proxy.json").read_text())

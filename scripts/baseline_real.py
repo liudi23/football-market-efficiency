@@ -44,9 +44,9 @@ def main(args):
         df = simulate(SimConfig(n_seasons=9, first_season=2014, market_lag=6, seed=11))
         dev_end, val_end, name = "2019-07-01", "2023-07-01", "sim"
     else:
-        df = data.load(leagues=args.leagues)
+        df = data.load(leagues=args.leagues, max_date=VAL_END)   # holdout blocked at load
         dev_end, val_end, name = DEV_END, VAL_END, "real"
-    df = df[df.date < val_end].reset_index(drop=True)   # never touch the holdout
+    df = df[df.date < val_end].reset_index(drop=True)   # belt-and-braces
     out = [f"# Baseline ({name} data)", "",
            f"Leagues: {sorted(df.league.unique())}; matches before {val_end}: {len(df)}", ""]
 
@@ -90,8 +90,9 @@ def main(args):
     res = {"dixon_coles": metrics.summary(p_dc[t], y[t]),
            "market_open": metrics.summary(p_open[t], y[t]),
            "blend": metrics.summary(p_bl[t], y[t])}
+    week = wf.date[t].dt.to_period("W").astype(str).to_numpy()
     cmp = metrics.paired_bootstrap(metrics.rps(p_bl[t], y[t]), metrics.rps(p_open[t], y[t]),
-                                   groups=wf.date[t].to_numpy())
+                                   groups=week)
     bets = select_bets(wf[t], p_bl[t], threshold=0.02)
     bs = betting_summary(bets)
     out += ["## 3. Walk-forward Dixon-Coles and market blend (second half of validation)", "",

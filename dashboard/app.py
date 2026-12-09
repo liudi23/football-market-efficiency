@@ -7,6 +7,7 @@
 Seasons 2016/17-2022/23 (pre-match, big-5 leagues) and Premier League 2022/23
 (in-play). The 2023/24+ holdout is not used anywhere in this app.
 """
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,9 @@ import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from sportsq.implied import implied
 
 ROOT = Path(__file__).resolve().parents[1]
 # Full local data (includes Betfair's raw in-play prices, licensed for personal use)
@@ -278,6 +282,8 @@ with tabs[3]:
     j = ev.argmax(1)
     r = np.arange(len(b))
     bet = ev[r, j] > thr
+    fair_close = 1.0 / implied(C, "shin")                # margin-free closing probabilities -> fair odds
+    fcl = fair_close[r, j][bet]
     o, cl, p_, y = O[r, j][bet], C[r, j][bet], P[r, j][bet], (b.y.to_numpy() == j)[bet]
     dates = b.date.to_numpy()[bet]
     if bet.sum() == 0:
@@ -298,7 +304,7 @@ with tabs[3]:
             bank = 100 + np.cumsum(pnl)
         flat = stake.startswith("flat")
         start = 0.0 if flat else 100.0
-        clv = o / cl - 1
+        clv = o / fcl - 1                                 # fair-close CLV (Shin-devigged)
         roi = pnl.sum() / st_.sum()
         boots = np.random.default_rng(0).integers(0, len(pnl), (1000, len(pnl)))
         roi_ci = np.percentile(pnl[boots].sum(1) / st_[boots].sum(1), [2.5, 97.5])
@@ -306,7 +312,11 @@ with tabs[3]:
         m = st.columns(5)
         m[0].metric("Bets", f"{bet.sum():,}")
         m[1].metric("ROI", f"{roi:+.1%}", f"95% CI {roi_ci[0]:+.1%} to {roi_ci[1]:+.1%}", delta_color="off")
-        m[2].metric("Mean CLV", f"{clv.mean():+.2%}", f"beat close {np.mean(clv > 0):.0%} of bets", delta_color="off")
+        m[2].metric("Mean fair-close CLV", f"{clv.mean():+.2%}",
+                    f"beat fair close {np.mean(clv > 0):.0%} of bets",
+                    delta_color="off",
+                    help="Edge against the margin-free (Shin) closing price. Negative means the "
+                         "price moved away from our bet by kick-off after the margin.")
         m[3].metric("Total profit (£1 stakes)" if flat else "Final bank (from £100)",
                     (f"-£{-bank[-1]:.0f}" if bank[-1] < 0 else f"+£{bank[-1]:.0f}") if flat else f"£{bank[-1]:.0f}")
         m[4].metric("Max drawdown", f"£{dd:.0f}")

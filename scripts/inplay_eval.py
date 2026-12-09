@@ -38,7 +38,7 @@ import pandas as pd
 from sportsq import inplay, metrics
 
 EVAL_POINTS = [(0, 1), (15, 1), (30, 1), (45, 2), (60, 2), (75, 2), (85, 2), (90, 2)]
-LOCKED_SEASONS = {"2324", "2425", "2526"}  # 2023/24 onwards: holdout
+LOCKED_SEASONS = {"2324", "2425", "2526", "2627"}  # 2023/24 onwards: holdout
 MODELS = ["M1", "M3", "M4"]
 
 

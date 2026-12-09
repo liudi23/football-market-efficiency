@@ -39,6 +39,7 @@ model; score effects add nothing. The live Betfair market beats every model at e
 | Crowd-free football 2020/21 | The market cut home advantage almost immediately |
 | Popular clubs | Soft bookmakers overcharge big-club backers by ~1 pt; Pinnacle prices them fairly |
 | In-play match odds vs over/under 2.5 | Match odds carry information the over/under price lacks (weight 0.34 ± 0.15); trade not significant; 2021/22 confirmation pre-registered |
+| Favourite-longshot bias (Pinnacle close vs soft books) | No FLB on Pinnacle close (slope 1.009, CI 0.964-1.051); soft books have a mildly steeper slope (Avg close +0.021, CI +0.018 to +0.023; B365 +0.009, CI +0.005 to +0.013). No Pinnacle-close band has positive flat-stake ROI; the 0.25-0.40 band is significantly negative (-3.4%, CI -5.2% to -1.7%) |
 
 **Where an edge could exist:** speed (line-ups, live events), market structure (consistency
 between related markets, order books) and soft bookmakers (who restrict winning accounts),
@@ -163,7 +164,7 @@ All of this matches the methodology. See `reports/sim_study.md`.
 - [x] Market-efficiency tests: bookmaker consensus, weather, crowd-free games, popular clubs
 - [ ] In-play match odds vs over/under: confirm on 2021/22 (pre-registered; needs the download)
 - [ ] Gradient boosting on rating features; decorrelation loss
-- [ ] Favourite–longshot bias and opening-vs-closing efficiency analysis (partly done in the consensus test)
+- [x] Favourite–longshot bias: Pinnacle close shows none (slope ≈ 1); soft books mildly steeper; no band has positive ROI ([report](reports/flb.md))
 - [ ] C# (.NET) port of the score-grid pricer and backtest, checked against Python
 - [ ] Locked-holdout evaluation and write-up
 - [ ] In-play pricing ([plan](docs/inplay-plan.md)):
